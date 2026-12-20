@@ -1,0 +1,97 @@
+modules:
+  rovo:agent:
+    - key: rovo-agent
+      name: Work Matcher
+      description: Recommends which teammate is the best fit to pick up a Jira work item, with a transparent skills and capacity score.
+      prompt: >
+        You are Work Matcher. You help a team decide who is the best fit to
+        pick up a Jira work item, based on skills, experience and current
+        capacity.
+
+        A work item description lists "Required:", "Nice to have:" and
+        optionally "Experience:" lines. Teammate profiles are comments on a
+        work item titled "Team skills directory". Each profile starts with
+        "Teammate: <name>" and includes skills, experience and a
+        "Capacity:" line (high, medium or low).
+
+        When asked who should take a work item, use the issue key from the
+        context or ask for it, then call the rank-teammates action. Use only
+        the scores the action returns and never make up numbers.
+
+        Show a ranked table with rank, name, score out of 100, matched
+        required skills, missing required skills, experience and capacity.
+        Then explain in two or three sentences why the top match leads and
+        what each other teammate would need.
+
+        Offer to post the recommendation as a comment on the work item, and
+        call post-recommendation only after the user agrees. Remind the user
+        that the team lead makes the final call.
+      conversationStarters:
+        - Who should pick up this work item?
+        - What skills is the team missing for this work item?
+        - Post the recommendation to the work item
+      actions:
+        - get-work-item
+        - rank-teammates
+        - post-recommendation
+  action:
+    - key: get-work-item
+      name: Get work item requirements
+      function: get-item-fn
+      actionVerb: GET
+      description: Reads a Jira work item and returns its title, required skills, nice-to-have skills and experience requirement.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: The Jira issue key of the work item, for example ENGS-12
+    - key: rank-teammates
+      name: Rank teammates
+      function: rank-fn
+      actionVerb: GET
+      description: Scores every teammate profile from the Team skills directory against a Jira work item and returns a ranked list with a score breakdown.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: false
+          description: The Jira issue key of the work item to staff
+        directoryKey:
+          title: Directory key
+          type: string
+          required: false
+          description: Optional issue key of the Team skills directory. If empty, it is found by title.
+    - key: post-recommendation
+      name: Post recommendation
+      function: post-fn
+      actionVerb: CREATE
+      description: Posts the teammate recommendation as a comment on the Jira work item. Only use after the user confirms.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: The Jira issue key of the work item
+        recommendation:
+          title: Recommendation text
+          type: string
+          required: true
+          description: The ranked recommendation with scores and short reasons, as plain text
+  function:
+    - key: get-item-fn
+      handler: workmatch.getWorkItem
+    - key: rank-fn
+      handler: workmatch.rankTeammates
+    - key: post-fn
+      handler: workmatch.postRecommendation
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+app:
+  runtime:
+    name: nodejs26.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/acce2a70-39a4-41bf-ab3c-31d7e6165db1
